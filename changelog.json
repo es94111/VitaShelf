@@ -1,7 +1,27 @@
 {
   "projectName": "VitaShelf",
-  "currentVersion": "2.5.2",
+  "currentVersion": "2.5.3",
   "releases": [
+    {
+      "version": "2.5.3",
+      "date": "2026-11-30",
+      "type": "fixed",
+      "summary": "補齊 Google 登入回應、登入稽核與發布前驗證",
+      "changes": [
+        {
+          "tag": "fixed",
+          "text": "Google 電子郵件尚未驗證時，登入頁會說明拒絕原因與完成驗證的方法。"
+        },
+        {
+          "tag": "fixed",
+          "text": "記錄帳密及 Google 登入觸發限流的事件，以及 Google 登入的失敗原因。"
+        },
+        {
+          "tag": "improved",
+          "text": "Docker Compose 轉交 Google Client ID；後端測試透過 Docker Compose 執行，映像發布前須通過完整 CI。"
+        }
+      ]
+    },
     {
       "version": "2.5.2",
       "date": "2026-11-30",
@@ -10,7 +30,7 @@
       "changes": [
         {
           "tag": "fixed",
-          "text": "正式容器會在遷移資料庫前拒絕缺少或沿用預設值的 JWT 密鑰。停用帳號後，已登入的使用者也會立即失去受保護資源的存取權。 Google 登入拒絕未驗證的電子郵件並說明處理方式，登入失敗會留下稽核紀錄。"
+          "text": "正式容器會在遷移資料庫前拒絕缺少或沿用預設值的 JWT 密鑰。停用帳號後，已登入的使用者也會立即失去受保護資源的存取權。 Google 登入只接受已驗證的電子郵件。"
         },
         {
           "tag": "fixed",

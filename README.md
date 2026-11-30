@@ -3,7 +3,7 @@
 > 保養品與保健食品庫存管理系統
 > Skincare & Health Supplement Inventory Management System
 
-[![Version](https://img.shields.io/badge/version-2.5.2-blue.svg)]()
+[![Version](https://img.shields.io/badge/version-2.5.3-blue.svg)]()
 [![License](https://img.shields.io/badge/license-MIT-green.svg)]()
 [![Docker](https://img.shields.io/badge/docker-ready-2496ED.svg)]()
 
@@ -53,7 +53,7 @@
 
 ### 前置需求
 
-- [Node.js](https://nodejs.org/) ≥ 20.19（Prisma 7 最低需求，建議 22+）
+- [Node.js](https://nodejs.org/) 22.12 以上的 22.x 或 24 以上（CI 與容器使用 24）
 - [Docker](https://www.docker.com/) + Docker Compose
 - [Git](https://git-scm.com/)
 

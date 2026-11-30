@@ -2,7 +2,7 @@
 Sync Impact Report
 ==================
 Version change: 1.1.0 → 1.1.1 (PATCH: synchronize the runtime description
-with the Vite 8 version already in the frontend manifest and lockfile).
+with the Vite 8 version and the Node.js versions supported by the locked dependencies).
 
 Modified principles: none.
 Updated templates: .specify/templates/plan-template.md constitution version.
@@ -136,8 +136,8 @@ image, or externalising migrations, breaks the "GitHub Actions → Docker Hub
 
 ## Technical Constraints
 
-- **Runtime.** Node.js ≥ 20; Vite 8 builds the frontend; Nginx is the
-  reverse proxy.
+- **Runtime.** Node.js 22.12+ on the 22.x line or 24+. Vite 8 builds the
+  frontend, and Nginx is the reverse proxy.
 - **Data access.** Prisma ORM. The current datastore is **SQLite**, persisted
   via a Docker volume at `/app/data/vitashelf.db` (see commits 651c456 and
   the v2.4.0 migration). PostgreSQL is no longer supported as a target;
