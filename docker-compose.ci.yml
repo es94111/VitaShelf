@@ -20,3 +20,23 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+
+  backend-checks:
+    profiles: [checks]
+    build:
+      context: .
+      target: backend-builder
+    environment:
+      DATABASE_URL: file:/tmp/vitashelf-checks.db
+    volumes:
+      - ./specs:/specs:ro
+    command:
+      - sh
+      - -ec
+      - |
+        touch /tmp/vitashelf-checks.db
+        npm exec -- prisma migrate deploy
+        npm run lint
+        npm run typecheck
+        npm test
+        npm audit

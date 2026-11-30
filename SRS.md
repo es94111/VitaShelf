@@ -158,24 +158,23 @@ VitaShelf 共分為 **12 個功能模組**。每個模組均包含：
 | 方法 | 路徑 | 說明 |
 |------|------|------|
 | `POST` | `/api/auth/google` | 接收 Google ID Token，驗證後回傳 JWT |
-| `GET`  | `/api/auth/google/config` | 回傳前端需要的 `clientId`（若未啟用回 `{ enabled: false }`） |
+| `GET`  | `/api/auth/google/enabled` | 回傳前端需要的 `clientId`（若未啟用回 `{ enabled: false, clientId: null }`） |
 
 **業務邏輯**
 
 - 需設定環境變數 `GOOGLE_CLIENT_ID` 才啟用此模組
-- 後端以 Google 公鑰驗證 ID Token 的 `aud`（需等於 `GOOGLE_CLIENT_ID`）與 `exp`
+- 後端向 Google 驗證 ID Token 的效期與來源，並確認 `aud` 等於 `GOOGLE_CLIENT_ID`
 - 以 `googleId`（`sub` 欄位）作為唯一識別
   - 若 `User.googleId` 已存在 → 直接登入
   - 若 `email` 已存在但 `googleId` 為空 → 綁定該使用者並更新 `authProvider=GOOGLE`
-  - 皆不符 → 建立新 `User`（`authProvider=GOOGLE`、`password` 為隨機亂數）
+  - 皆不符 → 建立新 `User`（`authProvider=GOOGLE`、不設定可用的本機密碼）
 - 建立的新使用者受 `AdminSettings.registrationOpen` 控管
 
 **驗證規則**
 
 | 檢查項目 | 失敗行為 |
 |----------|----------|
-| ID Token 過期 | 401 `Token 已過期` |
-| `aud` 不符 | 401 `Token 無效` |
+| ID Token 過期、無效或 `aud` 不符 | 401 `Google 驗證失敗` |
 | `email_verified=false` | 403 `Google 帳號未驗證 email` |
 
 #### 3.2.3 User Stories
@@ -816,7 +815,7 @@ volumes:
 
 ### 5.2 GitHub Actions 工作流程
 
-每次提交到 main 或開啟指向 main 的 PR 時，CI 驗證 OpenAPI、前後端 lint 與建置、型別、測試、套件稽核和容器啟動。CodeQL 另外掃描工作流程及 TypeScript。發布流程在 main 或版本標籤更新時建置 amd64 與 arm64 映像，再發布到 Docker Hub 和 GHCR。
+指向 main 的 PR 會執行 CI，驗證 OpenAPI、前後端 lint 與建置、型別、測試、套件稽核和容器啟動。後端測試由 Docker Compose 啟動。main 或版本標籤更新時，發布流程重用同一套 CI 檢查，全部通過才建置 amd64 與 arm64 映像並發布到 Docker Hub 和 GHCR。CodeQL 另外掃描工作流程及 TypeScript。
 
 ### 5.3 環境變數
 

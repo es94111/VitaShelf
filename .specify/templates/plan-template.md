@@ -31,7 +31,7 @@
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-依據 `.specify/memory/constitution.md` v1.1.0 衍生的閘門：
+依據 `.specify/memory/constitution.md` v1.1.1 衍生的閘門：
 
 - [ ] **I. 繁體中文文件**：本 plan、spec、tasks、quickstart、research 等使用者可見輸出皆以繁體中文（zh-TW）撰寫（`.specify/memory/constitution.md` 本身除外）。
 - [ ] **II. OpenAPI 3.2 合約優先**：若涉及 HTTP/REST 變更，`contracts/` 下規劃了 OpenAPI **3.2** 規格檔（`openapi: 3.2.x`）；endpoint 實作不會先於規格合併。

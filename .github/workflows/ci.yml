@@ -1,8 +1,7 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
+  workflow_call:
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -51,30 +50,14 @@ jobs:
   backend:
     name: Backend checks
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: backend/package-lock.json
-      - run: npm ci
-      - name: Run migrations, lint, build, and tests
-        run: |
-          test_db=$(mktemp "$RUNNER_TEMP/vitashelf-backend.XXXXXX")
-          export DATABASE_URL="file:$test_db"
-          npm exec -- prisma migrate deploy
-          npm run db:generate
-          npm run lint
-          npm run typecheck
-          npm run build
-          npm test
-      - run: npm audit
+      - name: Run backend checks with Docker Compose
+        run: >-
+          VITASHELF_TEST_UPLOADS="$RUNNER_TEMP"
+          docker compose --file docker-compose.ci.yml run --build --rm --no-deps backend-checks
 
   containers:
     name: Container smoke test
@@ -89,6 +72,7 @@ jobs:
           docker build --pull --tag vitashelf-frontend:ci frontend
 
       - name: Check startup, database, and uploads
+        shell: bash
         run: |
           VITASHELF_TEST_UPLOADS=$(mktemp -d "$RUNNER_TEMP/vitashelf-uploads.XXXXXX")
           export VITASHELF_TEST_UPLOADS

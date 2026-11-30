@@ -16,6 +16,7 @@ services:
       API_PORT:         "4001"
       CORS_ORIGIN:      ${CORS_ORIGIN:-http://localhost}
       UPLOAD_DIR:       /app/uploads
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       WATCHTOWER_TOKEN: ${WATCHTOWER_TOKEN}
     volumes:
       - uploads_data:/app/uploads

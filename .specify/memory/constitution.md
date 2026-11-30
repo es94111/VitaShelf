@@ -1,36 +1,12 @@
 <!--
 Sync Impact Report
 ==================
-Version change: 1.0.0 → 1.1.0  (MINOR: substantive rewrite — full translation of
-the constitution from Traditional Chinese to English, restating Principle I so
-that it is expressed *in English* while still mandating Traditional Chinese for
-all specifications, plans, and user-facing documentation; wording of
-Principle II tightened to explicitly name OpenAPI 3.2 as the required version.)
+Version change: 1.1.0 → 1.1.1 (PATCH: synchronize the runtime description
+with the Vite 8 version already in the frontend manifest and lockfile).
 
-Modified principles:
-  - I. Traditional Chinese Documentation        (reworded, scope clarified)
-  - II. OpenAPI 3.2 Contract-First              (reworded, version pinned)
-  - III. TypeScript Strict Full-Stack           (reworded)
-  - IV. Secure by Default                       (reworded)
-  - V. Reproducible Containerised Deployment    (reworded)
-
-Added sections: none (structure preserved)
-Removed sections: none
-
-Templates requiring updates:
-  ⚠ .specify/templates/plan-template.md       — update "Constitution Check"
-    block to reference v1.1.0 (body text of the checklist may remain in
-    Traditional Chinese per Principle I, since plan.md outputs are
-    user-facing documents).
-  ✅ .specify/templates/spec-template.md       — structural, no change needed.
-  ✅ .specify/templates/tasks-template.md      — structural, no change needed.
-  ✅ .specify/templates/checklist-template.md  — structural, no change needed.
-  ✅ .specify/templates/constitution-template.md — template placeholders
-    unchanged.
-
-Follow-up TODOs:
-  - On next plan.md generation, reviewers MUST confirm the "依據
-    `.specify/memory/constitution.md` v1.0.0" reference is bumped to v1.1.0.
+Modified principles: none.
+Updated templates: .specify/templates/plan-template.md constitution version.
+Other templates and prompts do not pin the affected runtime version.
 -->
 
 # VitaShelf Constitution
@@ -160,7 +136,7 @@ image, or externalising migrations, breaks the "GitHub Actions → Docker Hub
 
 ## Technical Constraints
 
-- **Runtime.** Node.js ≥ 20; Vite 6 builds the frontend; Nginx is the
+- **Runtime.** Node.js ≥ 20; Vite 8 builds the frontend; Nginx is the
   reverse proxy.
 - **Data access.** Prisma ORM. The current datastore is **SQLite**, persisted
   via a Docker volume at `/app/data/vitashelf.db` (see commits 651c456 and
@@ -240,4 +216,4 @@ environment variables, operational notes) lives in `README.md`, `SRS.md`,
 and `CLAUDE.md`. This constitution defines only the non-negotiable
 principles and the merge gates.
 
-**Version**: 1.1.0 | **Ratified**: 2026-04-23 | **Last Amended**: 2026-04-23
+**Version**: 1.1.1 | **Ratified**: 2026-04-23 | **Last Amended**: 2026-11-30

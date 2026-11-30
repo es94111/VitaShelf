@@ -1,7 +1,7 @@
 name: Build & Push Docker Image
 
 # 多平台 Docker 建置：amd64 與 arm64 各自跑在原生 runner（不再走 QEMU），
-# 第三個 job 用 imagetools 把兩個 digest 合成 multi-arch manifest。
+# CI 驗證通過後才建置與發布，最後用 imagetools 合成 multi-arch manifest。
 # 參考：https://docs.docker.com/build/ci/github-actions/multi-platform/#distribute-build-across-multiple-runners
 
 on:
@@ -14,8 +14,15 @@ env:
   IMAGE_NAME: vitashelf
 
 jobs:
+  verify:
+    name: Verify release
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
   # ── 建置：amd64 與 arm64 並行，各自 push 「by digest」到兩個 registry ──
   build:
+    needs: verify
     strategy:
       fail-fast: false
       matrix:
