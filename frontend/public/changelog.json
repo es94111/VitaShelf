@@ -1,7 +1,23 @@
 {
   "projectName": "VitaShelf",
-  "currentVersion": "2.5.0",
+  "currentVersion": "2.5.1",
   "releases": [
+    {
+      "version": "2.5.1",
+      "date": "2026-11-30",
+      "type": "improved",
+      "summary": "更新前後端相依套件並修補已知漏洞",
+      "changes": [
+        {
+          "tag": "improved",
+          "text": "更新 Prisma、Express、React、Vite 等套件，並驗證資料庫遷移與後端測試。"
+        },
+        {
+          "tag": "improved",
+          "text": "調整購買表單與管理頁面的狀態更新方式，並更新完整備份 ZIP 的產生方式以相容 Archiver 8。"
+        }
+      ]
+    },
     {
       "version": "2.5.0",
       "date": "2026-04-29",
