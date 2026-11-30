@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
   User, Lock, Info,
@@ -348,7 +348,6 @@ const TAG_CLASS: Record<string, string> = {
 }
 
 function AboutSection() {
-  const [lastCheckedAt, setLastCheckedAt] = useState<Date | null>(null)
   const [updating, setUpdating] = useState(false)
   const [updateStatus, setUpdateStatus] = useState<'idle' | 'triggering' | 'waiting' | 'reloading' | 'error'>('idle')
   const [updateError, setUpdateError] = useState('')
@@ -372,18 +371,13 @@ function AboutSection() {
     retry: false,
   })
 
-  useEffect(() => {
-    if (remoteVersionQuery.data || remoteVersionQuery.error) {
-      setLastCheckedAt(new Date())
-    }
-  }, [remoteVersionQuery.data, remoteVersionQuery.error])
+  const lastCheckedAt = remoteVersionQuery.dataUpdatedAt || null
 
   const latestVersion = remoteVersionQuery.data?.version
   const hasNewVersion = !!latestVersion && compareSemver(latestVersion, currentVersion) > 0
 
   async function checkNow() {
     await remoteVersionQuery.refetch()
-    setLastCheckedAt(new Date())
   }
 
   async function runUpdate() {

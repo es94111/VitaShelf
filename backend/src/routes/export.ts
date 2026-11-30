@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
-import archiver from 'archiver'
+import { ZipArchive } from 'archiver'
 import path from 'path'
 import fs from 'fs'
 import prisma from '../utils/prisma.js'
@@ -196,7 +196,7 @@ router.get('/all', authenticate, heavyRateLimit, async (req: AuthRequest, res, n
     res.setHeader('Content-Type', 'application/zip')
     res.setHeader('Content-Disposition', `attachment; filename="vitashelf-backup-${dateStr}.zip"`)
 
-    const archive = archiver('zip', { zlib: { level: 6 } })
+    const archive = new ZipArchive({ zlib: { level: 6 } })
     archive.on('warning', (err) => {
       if (err.code !== 'ENOENT') next(err)
     })

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
@@ -62,13 +62,16 @@ function RegistrationSettings() {
   const [open, setOpen] = useState(settings?.registrationOpen ?? true)
   const [notice, setNotice] = useState(settings?.registrationNotice ?? '')
   const [maxImportSizeMb, setMaxImportSizeMb] = useState<number>(settings?.maxImportSizeMb ?? 200)
+  const [previousSettings, setPreviousSettings] = useState(settings)
 
-  useEffect(() => {
-    if (!settings) return
-    setOpen(settings.registrationOpen)
-    setNotice(settings.registrationNotice ?? '')
-    setMaxImportSizeMb(settings.maxImportSizeMb ?? 200)
-  }, [settings])
+  if (settings !== previousSettings) {
+    setPreviousSettings(settings)
+    if (settings) {
+      setOpen(settings.registrationOpen)
+      setNotice(settings.registrationNotice ?? '')
+      setMaxImportSizeMb(settings.maxImportSizeMb ?? 200)
+    }
+  }
 
   const mutation = useMutation({
     mutationFn: () => adminApi.updateSettings({
@@ -651,11 +654,7 @@ function DataManagement() {
 
 export default function Admin() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const [tab, setTab] = useState<Tab>(() => parseTab(searchParams.get('tab')))
-
-  useEffect(() => {
-    setTab(parseTab(searchParams.get('tab')))
-  }, [searchParams])
+  const tab = parseTab(searchParams.get('tab'))
 
   return (
     <div className="space-y-5">
@@ -672,7 +671,6 @@ export default function Admin() {
           <button
             key={key}
             onClick={() => {
-              setTab(key)
               setSearchParams(key === 'settings' ? {} : { tab: key })
             }}
             className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors cursor-pointer ${

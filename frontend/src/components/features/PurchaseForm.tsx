@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { format } from 'date-fns'
@@ -25,6 +25,15 @@ interface FormState {
   openedDate:      string
   paoMonths:       string
   notes:           string
+}
+
+function withCalculatedTotal(form: FormState): FormState {
+  const quantity = parseFloat(form.quantity)
+  const unitPrice = parseFloat(form.unitPrice)
+  if (quantity > 0 && unitPrice > 0) {
+    return { ...form, totalPrice: (quantity * unitPrice).toFixed(0) }
+  }
+  return form
 }
 
 const today = format(new Date(), 'yyyy-MM-dd')
@@ -63,7 +72,7 @@ export default function PurchaseForm({ purchase, preselectedProductId, onSuccess
 
   const [form,        setForm]        = useState<FormState>(() => {
     if (purchase) {
-      return {
+      return withCalculatedTotal({
         productId:       purchase.productId,
         purchaseDate:    purchase.purchaseDate.slice(0, 10),
         quantity:        String(purchase.quantity),
@@ -75,7 +84,7 @@ export default function PurchaseForm({ purchase, preselectedProductId, onSuccess
         openedDate:      purchase.openedDate?.slice(0, 10) ?? '',
         paoMonths:       purchase.paoMonths != null ? String(purchase.paoMonths) : '',
         notes:           purchase.notes ?? '',
-      }
+      })
     }
     return { ...EMPTY, productId: preselectedProductId ?? '' }
   })
@@ -93,20 +102,15 @@ export default function PurchaseForm({ purchase, preselectedProductId, onSuccess
   })
   const products = productsData?.data ?? []
 
-  // ── Auto-calculate total price ────────────────────────────────────────────
-
-  useEffect(() => {
-    const qty  = parseFloat(form.quantity)
-    const unit = parseFloat(form.unitPrice)
-    if (!isNaN(qty) && !isNaN(unit) && qty > 0 && unit > 0) {
-      setForm((prev) => ({ ...prev, totalPrice: (qty * unit).toFixed(0) }))
-    }
-  }, [form.quantity, form.unitPrice])
-
   // ── Field helpers ─────────────────────────────────────────────────────────
 
   function setField<K extends keyof FormState>(key: K, val: FormState[K]) {
-    setForm((prev) => ({ ...prev, [key]: val }))
+    setForm((prev) => {
+      const next = { ...prev, [key]: val }
+      return (key === 'quantity' || key === 'unitPrice') && prev[key] !== val
+        ? withCalculatedTotal(next)
+        : next
+    })
   }
 
   function handleBlurValidate(key: keyof FormState) {

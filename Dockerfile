@@ -28,7 +28,8 @@ RUN npm run build
 FROM node:24-alpine AS production
 
 # nginx for static frontend; libstdc++ for better-sqlite3 native binding runtime.
-RUN apk add --no-cache nginx libstdc++
+# Refresh base packages so the runtime includes published Alpine security updates.
+RUN apk upgrade --no-cache && apk add --no-cache nginx libstdc++
 
 WORKDIR /app
 
@@ -43,6 +44,13 @@ COPY backend/package*.json ./
 RUN apk add --no-cache --virtual .build-deps python3 make g++ \
  && npm ci --omit=dev --prefer-offline && npm cache clean --force \
  && apk del .build-deps
+
+# Runtime starts Node and invokes the installed Prisma binary directly.
+# Prisma can load its TypeScript config without the optional TypeScript compiler.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+    /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+    ./node_modules/typescript ./node_modules/@typescript \
+    ./node_modules/.bin/tsc ./node_modules/.bin/tsserver
 
 # ── Backend compiled output (includes generated Prisma client at dist/generated/prisma) ──
 COPY --from=backend-builder /app/dist             ./dist
