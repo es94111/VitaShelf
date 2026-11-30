@@ -9,6 +9,7 @@ import prisma from '../utils/prisma.js'
 import { getClientIp, lookupCountry } from '../utils/ipCountry.js'
 import { authRateLimit } from '../middleware/rateLimit.js'
 import { authCookieSetHeader } from '../utils/jwt.js'
+import { writeLoginLog, type LoginLogReason } from '../utils/loginLog.js'
 
 const router = Router()
 
@@ -51,6 +52,24 @@ async function verifyGoogleToken(idToken: string): Promise<GoogleTokenPayload | 
   })
 }
 
+async function logGoogleLogin(
+  req: Request,
+  user: { id: string; email: string },
+  reason: LoginLogReason | null = null,
+): Promise<void> {
+  const ip = getClientIp(req)
+  const country = await lookupCountry(ip)
+  await writeLoginLog({
+    userId: user.id,
+    email: user.email,
+    ip,
+    country,
+    method: 'google',
+    success: reason === null,
+    reason,
+  })
+}
+
 // ─── POST /api/auth/google — Google SSO login/register ──────────────────────
 
 router.post('/google', authRateLimit, async (req: Request, res: Response, next: NextFunction) => {
@@ -76,6 +95,12 @@ router.post('/google', authRateLimit, async (req: Request, res: Response, next: 
     const existingUser = await prisma.user.findFirst({
       where: { OR: [{ googleId: payload.sub }, { email: payload.email }] },
     })
+
+    if (existingUser && !existingUser.isActive) {
+      await logGoogleLogin(req, existingUser, 'account_disabled')
+      res.status(403).json({ message: '帳號已被停用' })
+      return
+    }
 
     if (!existingUser) {
       const settings = await prisma.adminSettings.findUnique({ where: { id: 'singleton' } })
@@ -121,20 +146,7 @@ router.post('/google', authRateLimit, async (req: Request, res: Response, next: 
     // 以 Set-Cookie 下發 JWT（與一般登入一致；前端走 cookie-only 模式）
     res.setHeader('Set-Cookie', authCookieSetHeader(token))
 
-    // Log login
-    const ip = getClientIp(req)
-    lookupCountry(ip).then((country) => {
-      prisma.loginLog.create({
-        data: {
-          userId: user!.id,
-          email: user!.email,
-          ip,
-          country,
-          method: 'google',
-          success: true,
-        },
-      }).catch((err) => console.error('[LoginLog] Failed:', err))
-    })
+    void logGoogleLogin(req, user)
 
     res.json({
       token,

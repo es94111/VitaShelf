@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
+import https from 'node:https'
+import { Readable } from 'node:stream'
+import { after, beforeEach, test, type TestContext } from 'node:test'
+import request from 'supertest'
+import { getResponseValidator } from '../contract/helper.js'
+import { app, closePrisma, prisma, resetAuthTables, TEST_ORIGIN } from './helper.js'
+
+const googleEmail = 'google-test@example.com'
+const googleId = 'google-test-subject'
+const googleClientId = 'integration-test-client-id'
+
+const previousClientId = process.env.GOOGLE_CLIENT_ID
+process.env.GOOGLE_CLIENT_ID = googleClientId
+
+beforeEach(resetAuthTables)
+after(async () => {
+  if (previousClientId === undefined) {
+    delete process.env.GOOGLE_CLIENT_ID
+  } else {
+    process.env.GOOGLE_CLIENT_ID = previousClientId
+  }
+  await closePrisma()
+})
+
+function stubGoogleTokenInfo(t: TestContext) {
+  t.mock.method(https, 'get', (url: string, _options: unknown, respond: (response: Readable) => void) => {
+    const endpoint = new URL(url)
+    assert.equal(endpoint.origin + endpoint.pathname, 'https://oauth2.googleapis.com/tokeninfo')
+    assert.equal(endpoint.searchParams.get('id_token'), 'test-google-token')
+
+    respond(Readable.from([JSON.stringify({
+      aud: googleClientId,
+      sub: googleId,
+      email: googleEmail,
+      email_verified: 'true',
+      name: 'Google 測試帳號',
+    })]))
+    return new EventEmitter()
+  })
+}
+
+function loginWithGoogle() {
+  return request(app)
+    .post('/api/auth/google')
+    .set('Origin', TEST_ORIGIN)
+    .send({ idToken: 'test-google-token' })
+}
+
+test('Google 登入拒絕停用帳號，未連結帳號，並寫入失敗稽核', async (t) => {
+  stubGoogleTokenInfo(t)
+  const disabledUser = await prisma.user.create({
+    data: { email: googleEmail, displayName: '停用帳號', password: '', isActive: false },
+  })
+
+  const response = await loginWithGoogle()
+
+  assert.equal(response.status, 403)
+  assert.deepEqual(response.body, { message: '帳號已被停用' })
+  assert.equal(response.headers['set-cookie'], undefined)
+  assert.ok(getResponseValidator('/auth/google', 'post', 403)(response.body))
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: disabledUser.id } })
+  assert.equal(user.googleId, null)
+  assert.equal(user.authProvider, 'LOCAL')
+  assert.deepEqual(
+    await prisma.loginLog.findMany({
+      where: { userId: disabledUser.id },
+      select: { email: true, method: true, success: true, reason: true },
+    }),
+    [{ email: googleEmail, method: 'google', success: false, reason: 'account_disabled' }],
+  )
+})
+
+test('Google 首次登入沿用建帳、登入憑證及管理員設定', async (t) => {
+  stubGoogleTokenInfo(t)
+
+  const response = await loginWithGoogle()
+
+  assert.equal(response.status, 200)
+  assert.ok(getResponseValidator('/auth/google', 'post', 200)(response.body))
+  assert.match(String(response.headers['set-cookie']), /^token=/)
+  assert.equal(response.body.user.role, 'ADMIN')
+  const user = await prisma.user.findUniqueOrThrow({ where: { email: googleEmail } })
+  assert.equal(user.id, response.body.user.id)
+  assert.equal(user.googleId, googleId)
+})
+
+test('既有正常 Google 帳號沿用原帳號登入', async (t) => {
+  stubGoogleTokenInfo(t)
+  const existingUser = await prisma.user.create({
+    data: { email: googleEmail, googleId, displayName: '既有帳號', password: '', authProvider: 'GOOGLE' },
+  })
+
+  const response = await loginWithGoogle()
+
+  assert.equal(response.status, 200)
+  assert.match(String(response.headers['set-cookie']), /^token=/)
+  assert.equal(response.body.user.id, existingUser.id)
+  assert.equal(await prisma.user.count(), 1)
+})
