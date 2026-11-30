@@ -1,37 +1,36 @@
 #!/bin/sh
 set -e
 
-# Default DATABASE_URL points at the SQLite volume at /app/data
-: "${DATABASE_URL:=file:/app/data/vitashelf.db}"
-export DATABASE_URL
+cd /app
 
-# Ensure data directory exists (mounted volume may be empty on first run)
-mkdir -p /app/data
-
-# Auto-generate JWT_SECRET if not set
-if [ -z "$JWT_SECRET" ]; then
-  export JWT_SECRET=$(cat /proc/sys/kernel/random/uuid | tr -d '-')$(cat /proc/sys/kernel/random/uuid | tr -d '-')$(cat /proc/sys/kernel/random/uuid | tr -d '-')$(cat /proc/sys/kernel/random/uuid | tr -d '-')
-  echo "[VitaShelf] WARNING: JWT_SECRET not set. Generated a random secret for this session."
-  echo "[VitaShelf] WARNING: All sessions will be invalidated on container restart. Set JWT_SECRET to a fixed value to avoid this."
+# Use the API's production validation before touching the database.
+if [ "${NODE_ENV:-production}" = production ]; then
+  node --input-type=module -e 'import { resolveJwtSecret } from "./dist/utils/jwtSecret.js"; resolveJwtSecret()'
 fi
 
-echo "[VitaShelf] Using DATABASE_URL=$DATABASE_URL"
+: "${DATABASE_URL:=file:/app/data/vitashelf.db}"
+export DATABASE_URL
+mkdir -p /app/data
+
 echo "[VitaShelf] Running database migrations..."
-cd /app && ./node_modules/.bin/prisma migrate deploy
+./node_modules/.bin/prisma migrate deploy
 
 echo "[VitaShelf] Starting API server (port 4001)..."
 node /app/dist/index.js &
 NODE_PID=$!
 
-# Wait until the API is accepting connections
 echo "[VitaShelf] Waiting for API to be ready..."
-for i in $(seq 1 30); do
+for _ in $(seq 1 30); do
   if wget -qO- http://127.0.0.1:4001/health >/dev/null 2>&1; then
-    echo "[VitaShelf] API is ready."
-    break
+    echo "[VitaShelf] API is ready. Starting Nginx..."
+    exec nginx -g "daemon off;"
+  fi
+  if ! kill -0 "$NODE_PID" 2>/dev/null; then
+    echo "[VitaShelf] API server stopped during startup." >&2
+    exit 1
   fi
   sleep 1
 done
 
-echo "[VitaShelf] Starting Nginx..."
-exec nginx -g "daemon off;"
+echo "[VitaShelf] API server did not become ready." >&2
+exit 1

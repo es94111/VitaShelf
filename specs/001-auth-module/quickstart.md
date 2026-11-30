@@ -80,7 +80,7 @@ curl -i -c cookies.txt -X POST http://localhost:4000/api/auth/login \
 預期回應：
 ```
 HTTP/1.1 200 OK
-Set-Cookie: token=eyJhbGciOiJIUzI1NiIs...; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=604800
+Set-Cookie: token=<session-token>; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=604800
 Content-Type: application/json
 
 {"user":{"id":"cl...","email":"alice@example.com",...}}

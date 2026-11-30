@@ -3,7 +3,7 @@
 > 保養品與保健食品庫存管理系統
 > Skincare & Health Supplement Inventory Management System
 
-[![Version](https://img.shields.io/badge/version-2.5.1-blue.svg)]()
+[![Version](https://img.shields.io/badge/version-2.5.2-blue.svg)]()
 [![License](https://img.shields.io/badge/license-MIT-green.svg)]()
 [![Docker](https://img.shields.io/badge/docker-ready-2496ED.svg)]()
 
@@ -29,7 +29,7 @@
 - **自動部署** — 推播至 GitHub 時透過 GitHub Actions 自動建置 Docker 映像並部署
 - **JWT Secret 自動產生** — 開發時自動產生亂數 Secret；生產環境未設定則強制拒絕啟動
 - **深色/淺色主題切換** — 本機先行生效，後端同步異常時不影響當下使用
-- **管理員模式** — 第一位使用者自動成為管理員，可控管註冊政策與使用者帳號
+- **管理員模式** — 第一位使用者自動成為管理員，可控管註冊政策與使用者帳號。停用帳號後，既有登入會在下一次受保護的請求失效
 - **登入稽核紀錄** — 記錄登入時間、IP、IP 國家（ipinfo.io）、登入方式，管理員可查看全站紀錄
 - **登入紀錄管理** — 支援單筆刪除、批次勾選刪除、手動同步、分頁瀏覽
 - **Google SSO** — 一鍵 Google 帳號登入（設定 GOOGLE_CLIENT_ID 即啟用）
@@ -43,7 +43,7 @@
 
 | 層級 | 技術 |
 |------|------|
-| 前端 | React 19 + TypeScript + Vite 6 + Tailwind CSS 4 |
+| 前端 | React 19 + TypeScript + Vite 8 + Tailwind CSS 4 |
 | 後端 | Node.js + Express 5 + TypeScript（ESM 模組） |
 | 資料庫 | SQLite（.db 檔案）+ Prisma 7（driver adapter 模式，better-sqlite3） |
 | 容器化 | Docker（單一 Image：Nginx + Node.js） + Docker Compose |
@@ -103,7 +103,7 @@ cp .env.example .env
 | `DATABASE_URL` | SQLite 檔案路徑（Prisma 格式） | `file:/app/data/vitashelf.db` |
 | `JWT_SECRET` | JWT 簽章金鑰（建議 64 字元以上亂數）| `openssl rand -hex 32` |
 
-> **注意**：生產環境未設定 `JWT_SECRET` 時，容器將拒絕啟動。
+> 正式容器啟動前必須設定有效的 `JWT_SECRET`。若仍在使用舊 Compose 範例的預設值，請改用隨機值，並讓使用者重新登入。
 
 ### 選填
 

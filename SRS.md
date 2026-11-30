@@ -36,7 +36,7 @@ VitaShelf 提供以下核心能力：
 
 | 層級 | 技術 |
 |------|------|
-| 前端 | React 19 + TypeScript + Vite 6 + Tailwind CSS 4 |
+| 前端 | React 19 + TypeScript + Vite 8 + Tailwind CSS 4 |
 | 後端 | Node.js + Express 5 + TypeScript |
 | 資料庫 | SQLite（.db 檔案，透過 Docker volume 持久化） |
 | ORM | Prisma |
@@ -118,6 +118,7 @@ VitaShelf 共分為 **12 個功能模組**。每個模組均包含：
 
 - JWT payload：`{ userId, email, role }`；簽章金鑰 `JWT_SECRET`（建議 128 字元）
 - JWT 有效期：7 天
+- 管理員停用帳號後，既有登入的下一個受保護請求回傳 401。
 - 註冊時：若 `AdminSettings.registrationOpen=false` 回 `403`
 - 登入失敗一律寫入 `LoginLog`（含 `ip`、`country`、`reason`）
 - 登入 rate limit：每 IP 每分鐘最多 5 次失敗（inline `router.use(rateLimit)`，通過 CodeQL 檢測）
@@ -799,7 +800,7 @@ services:
     ports: ["4000:4000"]        # Nginx 對外 port
     environment:
       DATABASE_URL: file:/app/data/vitashelf.db   # SQLite 檔案路徑
-      JWT_SECRET: ...                              # 未設定時容器自動產生 128-char 隨機值
+      JWT_SECRET: ...                              # 正式模式要求隨機密鑰
       API_PORT: "4001"                             # Express 內部 port
     volumes:
       - uploads_data:/app/uploads                  # 上傳檔案
@@ -810,39 +811,18 @@ volumes:
   uploads_data:
 ```
 
-容器啟動流程：`mkdir -p /app/data` → `prisma migrate deploy`（自動建立/升級 `.db`）→ `node dist/index.js`（port 4001）→ `nginx`（port 4000）
+正式容器先驗證 JWT 密鑰，再執行 Prisma 遷移。Express 就緒後才啟動 Nginx。容器健康檢查經由 Nginx 呼叫註冊狀態 API，確認資料庫可查詢。Nginx 會將 /api/ 和 /uploads/ 請求交給 Express。
 
 ### 5.2 GitHub Actions 工作流程
 
-```yaml
-# .github/workflows/docker-publish.yml（概要）
-name: Build & Push Docker Image
-
-on:
-  push:
-    branches: [main]
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Login to Docker Hub
-        uses: docker/login-action@v3
-      - name: Build & Push (Single Image)
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          push: true
-          tags: ${{ secrets.DOCKERHUB_USERNAME }}/vitashelf:latest
-```
+每次提交到 main 或開啟指向 main 的 PR 時，CI 驗證 OpenAPI、前後端 lint 與建置、型別、測試、套件稽核和容器啟動。CodeQL 另外掃描工作流程及 TypeScript。發布流程在 main 或版本標籤更新時建置 amd64 與 arm64 映像，再發布到 Docker Hub 和 GHCR。
 
 ### 5.3 環境變數
 
 | 變數 | 說明 | 必填 | 範例 |
 |------|------|------|------|
 | `DATABASE_URL` | SQLite 檔案路徑（Prisma 格式） | ❌（容器預設 `file:/app/data/vitashelf.db`） | `file:/app/data/vitashelf.db` |
-| `JWT_SECRET` | JWT 簽署密鑰（128+ 字元建議），未設定時自動產生隨機值 | 建議 | `node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"` |
+| `JWT_SECRET` | JWT 簽署密鑰（128+ 字元建議） | 正式環境必填 | `node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"` |
 | `NODE_ENV` | 執行環境 | ❌ | `production` |
 | `API_PORT` | Express 內部服務埠（Docker 內部使用，避免與 Nginx 衝突） | ❌ | `4001`（預設） |
 | `CORS_ORIGIN` | 允許的 CORS 來源 | ❌ | `http://localhost` |
@@ -1033,6 +1013,7 @@ jobs:
 | —       | v2.3.0 | 新增全站庫存異動紀錄頁、資料管理移至管理員頁、版本紀錄視窗化 | ✅ 完成 |
 | —       | v2.3.1 | 修正設定頁版本資訊無法顯示，新增 APP_VERSION fallback 機制 | ✅ 完成 |
 | —       | v2.5.0 | 產品圖片可從伺服器既有圖片選擇；管理員「完整備份」一鍵打包 ZIP 與還原（含產品圖片、合併模式、可調大小上限） | ✅ 完成 |
+| —       | v2.5.2 | 修復正式環境密鑰驗證、停用帳號、登入狀態與圖片代理，補齊 CI 品質檢查 | ✅ 完成 |
 | —       | v2.3.7 | 修正刪除/編輯庫存異動紀錄後目前庫存與已使用數量未即時更新 | ✅ 完成 |
 | —       | v2.3.6 | 修正庫存異動紀錄頁無法載入（路由衝突），購買紀錄修改自動同步入庫紀錄 | ✅ 完成 |
 | —       | v2.3.5 | 修正版本紀錄視窗 v2.3.3、v2.3.4 顯示空白（changelog 欄位格式錯誤） | ✅ 完成 |

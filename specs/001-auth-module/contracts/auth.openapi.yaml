@@ -18,6 +18,7 @@ info:
     name: VitaShelf Team
   license:
     name: Proprietary
+    identifier: LicenseRef-Proprietary
 
 servers:
   - url: /api

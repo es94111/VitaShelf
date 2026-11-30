@@ -11,7 +11,7 @@ services:
       - "4000:4000"
     environment:
       DATABASE_URL:     ${DATABASE_URL:-file:/app/data/vitashelf.db}
-      JWT_SECRET:       ${JWT_SECRET}
+      JWT_SECRET:       ${JWT_SECRET:?請先設定 JWT_SECRET}
       NODE_ENV:         production
       API_PORT:         "4001"
       CORS_ORIGIN:      ${CORS_ORIGIN:-http://localhost}
@@ -21,7 +21,7 @@ services:
       - uploads_data:/app/uploads
       - sqlite_data:/app/data
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:4000/health"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/api/auth/registration-status"]
       interval: 30s
       timeout: 5s
       retries: 3
