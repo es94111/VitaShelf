@@ -53,7 +53,7 @@
 
 ### 前置需求
 
-- [Node.js](https://nodejs.org/) 22.12 以上的 22.x 或 24 以上（CI 與容器使用 24）
+- [Node.js](https://nodejs.org/) 22.13 以上的 22.x 或 24 以上（CI 與容器使用 24）
 - [Docker](https://www.docker.com/) + Docker Compose
 - [Git](https://git-scm.com/)
 

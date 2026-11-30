@@ -136,7 +136,7 @@ image, or externalising migrations, breaks the "GitHub Actions → Docker Hub
 
 ## Technical Constraints
 
-- **Runtime.** Node.js 22.12+ on the 22.x line or 24+. Vite 8 builds the
+- **Runtime.** Node.js 22.13+ on the 22.x line or 24+. Vite 8 builds the
   frontend, and Nginx is the reverse proxy.
 - **Data access.** Prisma ORM. The current datastore is **SQLite**, persisted
   via a Docker volume at `/app/data/vitashelf.db` (see commits 651c456 and
