@@ -56,7 +56,7 @@ export async function authenticate(
       where: { id: payload.userId },
       select: { id: true, passwordChangedAt: true, isActive: true },
     })
-    if (!user) {
+    if (!user?.isActive) {
       res.status(401).json({ message: '憑證已失效，請重新登入' })
       return
     }

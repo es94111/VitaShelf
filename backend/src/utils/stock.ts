@@ -1,5 +1,5 @@
 import prisma from './prisma.js'
-import { addDays, differenceInDays, isPast } from 'date-fns'
+import { differenceInDays, isPast } from 'date-fns'
 
 
 export type AlertLevel = 'ok' | 'warn' | 'danger' | 'expired'

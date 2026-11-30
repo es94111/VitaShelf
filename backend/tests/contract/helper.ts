@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import yaml from 'js-yaml'
+import { load } from 'js-yaml'
 import Ajv2020, { type ValidateFunction } from 'ajv/dist/2020'
 import addFormats from 'ajv-formats'
 
@@ -28,7 +28,7 @@ interface OpenApiSpec {
 }
 
 const raw = readFileSync(SPEC_PATH, 'utf8')
-const spec = yaml.load(raw) as OpenApiSpec
+const spec = load(raw) as OpenApiSpec
 
 const ajv = new Ajv2020({
   strict: false,             // spec 含 3.2 專屬欄位（如 example），非嚴格以免 AJV 拋錯

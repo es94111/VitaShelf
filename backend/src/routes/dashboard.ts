@@ -17,10 +17,9 @@ router.get('/stats', authenticate, readRateLimit, async (req: AuthRequest, res, 
     const userId = req.user!.userId
     const now = new Date()
 
-    const [products, purchases, lowStockProducts] = await Promise.all([
+    const [products, purchases] = await Promise.all([
       prisma.product.findMany({ where: { userId, isDeleted: false }, include: { stockLogs: true } }),
       prisma.purchaseRecord.findMany({ where: { product: { userId } }, select: { expiryDate: true, totalPrice: true, purchaseDate: true } }),
-      prisma.product.count({ where: { userId, isDeleted: false } }),
     ])
 
     const skincareCount   = products.filter((p) => p.category === 'SKINCARE').length

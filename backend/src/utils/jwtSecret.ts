@@ -5,7 +5,10 @@ import { fileURLToPath } from 'node:url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
-const PLACEHOLDER = 'change-me-to-a-long-random-secret'
+const PLACEHOLDERS = new Set([
+  'change-me-to-a-long-random-secret',
+  'change-me-to-a-very-long-random-secret-32-plus',
+])
 const MIN_LENGTH  = 32
 
 /**
@@ -22,7 +25,7 @@ export function resolveJwtSecret(): string {
   const env    = process.env.NODE_ENV ?? 'development'
   const secret = process.env.JWT_SECRET
 
-  const isUnset = !secret || secret.trim() === '' || secret === PLACEHOLDER
+  const isUnset = !secret?.trim() || PLACEHOLDERS.has(secret.trim())
 
   // ── Production: hard-fail ────────────────────────────────────────────────────
   if (env === 'production') {
