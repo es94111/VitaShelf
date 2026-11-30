@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { Outlet } from 'react-router-dom'
 import { Menu } from 'lucide-react'
+import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import Sidebar from './Sidebar'
 
 export default function Layout() {
@@ -40,7 +41,9 @@ export default function Layout() {
 
         <main className="flex-1 overflow-auto">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-6">
-            <Outlet />
+            <Suspense fallback={<LoadingSpinner className="mx-auto my-8" />}>
+              <Outlet />
+            </Suspense>
           </div>
         </main>
       </div>

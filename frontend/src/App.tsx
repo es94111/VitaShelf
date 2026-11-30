@@ -1,23 +1,33 @@
+import { lazy } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { ThemeContext, useThemeProvider } from '@/hooks/useTheme'
 import { ToastProvider } from '@/components/ui/Toast'
 import ErrorBoundary from '@/components/ui/ErrorBoundary'
+import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import Layout from '@/components/layout/Layout'
 import Login from '@/pages/Login'
 import Register from '@/pages/Register'
-import Dashboard from '@/pages/Dashboard'
-import Products from '@/pages/Products'
-import ProductDetail from '@/pages/ProductDetail'
-import Alerts from '@/pages/Alerts'
-import Purchases from '@/pages/Purchases'
-import Categories from '@/pages/Categories'
-import Settings from '@/pages/Settings'
-import Admin from '@/pages/Admin'
-import StockLogs from '@/pages/StockLogs'
+
+const Dashboard = lazy(() => import('@/pages/Dashboard'))
+const Products = lazy(() => import('@/pages/Products'))
+const ProductDetail = lazy(() => import('@/pages/ProductDetail'))
+const Alerts = lazy(() => import('@/pages/Alerts'))
+const Purchases = lazy(() => import('@/pages/Purchases'))
+const Categories = lazy(() => import('@/pages/Categories'))
+const Settings = lazy(() => import('@/pages/Settings'))
+const Admin = lazy(() => import('@/pages/Admin'))
+const StockLogs = lazy(() => import('@/pages/StockLogs'))
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, isLoading } = useAuth()
+  if (isLoading) {
+    return (
+      <div className="grid min-h-screen place-items-center">
+        <LoadingSpinner />
+      </div>
+    )
+  }
   return isAuthenticated ? <>{children}</> : <Navigate to="/login" replace />
 }
 

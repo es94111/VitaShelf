@@ -1,7 +1,31 @@
 {
   "projectName": "VitaShelf",
-  "currentVersion": "2.5.1",
+  "currentVersion": "2.5.2",
   "releases": [
+    {
+      "version": "2.5.2",
+      "date": "2026-11-30",
+      "type": "fixed",
+      "summary": "修復正式環境驗證、登入還原與上傳圖片",
+      "changes": [
+        {
+          "tag": "fixed",
+          "text": "正式容器會在遷移資料庫前拒絕缺少或沿用預設值的 JWT 密鑰。停用帳號後，已登入的使用者也會立即失去受保護資源的存取權。 Google 登入只接受已驗證的電子郵件。"
+        },
+        {
+          "tag": "fixed",
+          "text": "已登入時重新整理頁面會先還原登入狀態。各頁面按需載入，減少首次下載的 JavaScript。"
+        },
+        {
+          "tag": "fixed",
+          "text": "修復 nginx 圖片代理與 CSV 欄位中的歸位字元，容器健康檢查會實際查詢資料庫。"
+        },
+        {
+          "tag": "improved",
+          "text": "更新套件與 GitHub Actions。CI 會執行前後端檢查、OpenAPI 合約測試，並驗證正式容器啟動與圖片代理。"
+        }
+      ]
+    },
     {
       "version": "2.5.1",
       "date": "2026-11-30",

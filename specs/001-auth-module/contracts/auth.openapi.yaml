@@ -18,6 +18,7 @@ info:
     name: VitaShelf Team
   license:
     name: Proprietary
+    identifier: LicenseRef-Proprietary
 
 servers:
   - url: /api
@@ -144,6 +145,98 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RateLimitedResponse'
+
+  /auth/google:
+    post:
+      tags: [auth]
+      operationId: loginWithGoogle
+      summary: 以 Google 登入
+      description: |
+        驗證 Google ID Token。首次登入會依註冊設定建立帳號。
+        已停用的帳號無法登入，也不會收到登入憑證。
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [idToken]
+              properties:
+                idToken:
+                  type: string
+                  minLength: 1
+                  pattern: '\S'
+                  writeOnly: true
+      responses:
+        '200':
+          description: 登入成功。回傳登入 cookie 和相容既有客戶端的 JWT 欄位。
+          headers:
+            Set-Cookie:
+              description: 下發 JWT cookie
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, user]
+                properties:
+                  token:
+                    type: string
+                  user:
+                    type: object
+                    required: [id, email, displayName, role, theme]
+                    properties:
+                      id:
+                        type: string
+                      email:
+                        type: string
+                        format: email
+                      displayName:
+                        type: string
+                      role:
+                        type: string
+                      theme:
+                        type: string
+        '400':
+          description: 缺少 Google ID Token，或其值不是含有非空白字元的字串。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericError'
+        '401':
+          description: Google ID Token 無法驗證，或缺少已驗證的電子郵件。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericError'
+        '403':
+          description: 帳號已被停用、未開放註冊，或請求來源未通過 CSRF 檢查。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericError'
+              example:
+                message: 帳號已被停用
+        '429':
+          description: 登入請求觸發限流
+          headers:
+            Retry-After:
+              description: 距限流窗口結束的整數秒數
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericError'
+        '501':
+          description: Google 登入未啟用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericError'
 
   /auth/logout:
     post:

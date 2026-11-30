@@ -1,0 +1,22 @@
+name: vitashelf-ci
+
+services:
+  backend:
+    image: vitashelf:ci
+    ports:
+      - "127.0.0.1::4000"
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-}
+    volumes:
+      - type: bind
+        source: ${VITASHELF_TEST_UPLOADS:?}
+        target: /app/uploads
+        read_only: true
+
+  frontend:
+    image: vitashelf-frontend:ci
+    ports:
+      - "127.0.0.1::80"
+    depends_on:
+      backend:
+        condition: service_healthy

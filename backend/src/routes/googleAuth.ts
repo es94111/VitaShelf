@@ -9,13 +9,13 @@ import prisma from '../utils/prisma.js'
 import { getClientIp, lookupCountry } from '../utils/ipCountry.js'
 import { authRateLimit } from '../middleware/rateLimit.js'
 import { authCookieSetHeader } from '../utils/jwt.js'
+import { writeLoginLog, type LoginLogReason } from '../utils/loginLog.js'
 
 const router = Router()
 
 interface GoogleTokenPayload {
   sub: string
   email: string
-  email_verified: boolean
   name: string
   picture?: string
 }
@@ -32,13 +32,17 @@ async function verifyGoogleToken(idToken: string): Promise<GoogleTokenPayload | 
           try {
             const json = JSON.parse(data)
             if (json.error || !json.sub) { resolve(null); return }
+            const hasVerifiedEmail = json.email_verified === true || json.email_verified === 'true'
+            if (!hasVerifiedEmail || typeof json.email !== 'string' || !json.email.trim()) {
+              resolve(null)
+              return
+            }
             // Verify audience matches our client ID
             const clientId = process.env.GOOGLE_CLIENT_ID
             if (clientId && json.aud !== clientId) { resolve(null); return }
             resolve({
               sub: json.sub,
               email: json.email,
-              email_verified: json.email_verified === 'true',
               name: json.name || json.email?.split('@')[0] || 'User',
               picture: json.picture,
             })
@@ -51,6 +55,24 @@ async function verifyGoogleToken(idToken: string): Promise<GoogleTokenPayload | 
   })
 }
 
+async function logGoogleLogin(
+  req: Request,
+  user: { id: string; email: string },
+  reason: LoginLogReason | null = null,
+): Promise<void> {
+  const ip = getClientIp(req)
+  const country = await lookupCountry(ip)
+  await writeLoginLog({
+    userId: user.id,
+    email: user.email,
+    ip,
+    country,
+    method: 'google',
+    success: reason === null,
+    reason,
+  })
+}
+
 // ─── POST /api/auth/google — Google SSO login/register ──────────────────────
 
 router.post('/google', authRateLimit, async (req: Request, res: Response, next: NextFunction) => {
@@ -60,8 +82,8 @@ router.post('/google', authRateLimit, async (req: Request, res: Response, next: 
       return
     }
 
-    const { idToken } = req.body
-    if (!idToken) {
+    const idToken = req.body?.idToken
+    if (typeof idToken !== 'string' || !idToken.trim()) {
       res.status(400).json({ message: '缺少 Google ID Token' })
       return
     }
@@ -76,6 +98,12 @@ router.post('/google', authRateLimit, async (req: Request, res: Response, next: 
     const existingUser = await prisma.user.findFirst({
       where: { OR: [{ googleId: payload.sub }, { email: payload.email }] },
     })
+
+    if (existingUser && !existingUser.isActive) {
+      await logGoogleLogin(req, existingUser, 'account_disabled')
+      res.status(403).json({ message: '帳號已被停用' })
+      return
+    }
 
     if (!existingUser) {
       const settings = await prisma.adminSettings.findUnique({ where: { id: 'singleton' } })
@@ -121,20 +149,7 @@ router.post('/google', authRateLimit, async (req: Request, res: Response, next: 
     // 以 Set-Cookie 下發 JWT（與一般登入一致；前端走 cookie-only 模式）
     res.setHeader('Set-Cookie', authCookieSetHeader(token))
 
-    // Log login
-    const ip = getClientIp(req)
-    lookupCountry(ip).then((country) => {
-      prisma.loginLog.create({
-        data: {
-          userId: user!.id,
-          email: user!.email,
-          ip,
-          country,
-          method: 'google',
-          success: true,
-        },
-      }).catch((err) => console.error('[LoginLog] Failed:', err))
-    })
+    void logGoogleLogin(req, user)
 
     res.json({
       token,

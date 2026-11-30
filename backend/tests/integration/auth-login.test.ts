@@ -91,6 +91,23 @@ describe('POST /api/auth/login — US2', () => {
     assert.equal(me.body.email, 'alice@example.com')
   })
 
+  it('停用帳號後，既有登入不得存取 /api/users/me', async () => {
+    const login = await request(app).post('/api/auth/login').set('Origin', TEST_ORIGIN)
+      .send({ email: 'alice@example.com', password: 'Str0ngPass!99' })
+    assert.equal(login.status, 200)
+    const cookie = login.headers['set-cookie']
+    assert.ok(cookie)
+
+    await prisma.user.update({
+      where: { email: 'alice@example.com' },
+      data: { isActive: false },
+    })
+
+    const response = await request(app).get('/api/users/me').set('Cookie', cookie)
+    assert.equal(response.status, 401)
+    assert.match(response.body.message, /憑證已失效/)
+  })
+
   it('未帶 cookie 存取 /me → 401', async () => {
     const me = await request(app).get('/api/users/me')
     assert.equal(me.status, 401)
