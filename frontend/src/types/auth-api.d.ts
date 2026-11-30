@@ -50,6 +50,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 以 Google 登入
+         * @description 驗證 Google ID Token。首次登入會依註冊設定建立帳號。
+         *     已停用的帳號無法登入，也不會收到登入憑證。
+         */
+        post: operations["loginWithGoogle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/logout": {
         parameters: {
             query?: never;
@@ -419,6 +440,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RateLimitedResponse"];
+                };
+            };
+        };
+    };
+    loginWithGoogle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    idToken: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 登入成功。回傳登入 cookie 和相容既有客戶端的 JWT 欄位。 */
+            200: {
+                headers: {
+                    /** @description 下發 JWT cookie */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        token: string;
+                        user: {
+                            id: string;
+                            /** Format: email */
+                            email: string;
+                            displayName: string;
+                            role: string;
+                            theme: string;
+                        };
+                    };
+                };
+            };
+            /** @description 缺少 Google ID Token */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenericError"];
+                };
+            };
+            /** @description Google ID Token 無法驗證，或缺少已驗證的電子郵件。 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenericError"];
+                };
+            };
+            /** @description 帳號已被停用、未開放註冊，或請求來源未通過 CSRF 檢查。 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "message": "帳號已被停用"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["GenericError"];
+                };
+            };
+            /** @description 登入請求觸發限流 */
+            429: {
+                headers: {
+                    /** @description 距限流窗口結束的整數秒數 */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenericError"];
+                };
+            };
+            /** @description Google 登入未啟用 */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenericError"];
                 };
             };
         };

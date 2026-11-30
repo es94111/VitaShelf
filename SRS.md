@@ -109,6 +109,7 @@ VitaShelf 共分為 **12 個功能模組**。每個模組均包含：
 |------|------|------|------|
 | `POST` | `/api/auth/register` | 註冊（需 `AdminSettings.registrationOpen=true`） | write |
 | `POST` | `/api/auth/login` | 登入，回傳 `{ token, user }` | login (嚴格) |
+| `POST` | `/api/auth/google` | Google 登入或註冊，需提供已驗證電郵，並拒絕停用帳號 | auth |
 | `POST` | `/api/auth/logout` | 登出（client 端清除 token） | write |
 | `GET`  | `/api/users/me` | 取得目前使用者資訊 | read |
 | `PUT`  | `/api/users/me` | 更新 displayName / theme | write |
