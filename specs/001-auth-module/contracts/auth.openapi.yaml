@@ -166,6 +166,7 @@ paths:
                 idToken:
                   type: string
                   minLength: 1
+                  pattern: '\S'
                   writeOnly: true
       responses:
         '200':
@@ -199,7 +200,7 @@ paths:
                       theme:
                         type: string
         '400':
-          description: 缺少 Google ID Token
+          description: 缺少 Google ID Token，或其值不是含有非空白字元的字串。
           content:
             application/json:
               schema:

@@ -82,8 +82,8 @@ router.post('/google', authRateLimit, async (req: Request, res: Response, next: 
       return
     }
 
-    const { idToken } = req.body
-    if (!idToken) {
+    const idToken = req.body?.idToken
+    if (typeof idToken !== 'string' || !idToken.trim()) {
       res.status(400).json({ message: '缺少 Google ID Token' })
       return
     }

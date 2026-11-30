@@ -124,3 +124,22 @@ for (const [name, claims] of Object.entries({
     assert.equal(await prisma.user.count(), 1)
   })
 }
+
+test('Google 登入在呼叫 provider 前拒絕空白或格式不符的 ID Token', async (t) => {
+  const provider = t.mock.method(https, 'get', () => {
+    assert.fail('格式不符的 ID Token 不應送往 Google')
+  })
+  const validate = getResponseValidator('/auth/google', 'post', 400)
+
+  for (const body of [undefined, { idToken: 42 }, { idToken: '   ' }]) {
+    const req = request(app).post('/api/auth/google').set('Origin', TEST_ORIGIN)
+    if (body !== undefined) req.send(body)
+
+    const response = await req
+
+    assert.equal(response.status, 400)
+    assert.deepEqual(response.body, { message: '缺少 Google ID Token' })
+    assert.ok(validate(response.body))
+  }
+  assert.equal(provider.mock.callCount(), 0)
+})
