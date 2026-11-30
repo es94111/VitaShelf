@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, Link, useLocation } from 'react-router-dom'
 import { Leaf } from 'lucide-react'
+import { isAxiosError } from 'axios'
 import { useAuth } from '@/hooks/useAuth'
 import { authApi } from '@/services/api'
+import { extractAuthErrorMessage } from '@/services/auth'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 
 declare global {
@@ -56,8 +58,11 @@ export default function Login() {
           try {
             await loginWithGoogle(response.credential)
             navigate('/', { replace: true })
-          } catch {
-            setError('Google 登入失敗，請重試。')
+          } catch (err) {
+            const fallback = 'Google 登入失敗，請重試。'
+            setError(isAxiosError(err) && err.response?.status === 403
+              ? extractAuthErrorMessage(err, fallback)
+              : fallback)
           } finally {
             setLoading(false)
           }

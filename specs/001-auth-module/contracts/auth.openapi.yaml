@@ -206,19 +206,24 @@ paths:
               schema:
                 $ref: '#/components/schemas/GenericError'
         '401':
-          description: Google ID Token 無法驗證，或缺少已驗證的電子郵件。
+          description: Google ID Token 無效或無法驗證。
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/GenericError'
         '403':
-          description: 帳號已被停用、未開放註冊，或請求來源未通過 CSRF 檢查。
+          description: Google 電郵未驗證、帳號已停用、未開放註冊，或請求來源未通過 CSRF 檢查。
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/GenericError'
-              example:
-                message: 帳號已被停用
+              examples:
+                email_unverified:
+                  value:
+                    message: Google 帳號未驗證 email。請先在 Google 帳戶完成電子郵件驗證，再重新登入。
+                account_disabled:
+                  value:
+                    message: 帳號已被停用
         '429':
           description: 登入請求觸發限流
           headers:

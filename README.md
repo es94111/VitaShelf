@@ -3,7 +3,7 @@
 > 保養品與保健食品庫存管理系統
 > Skincare & Health Supplement Inventory Management System
 
-[![Version](https://img.shields.io/badge/version-2.5.2-blue.svg)]()
+[![Version](https://img.shields.io/badge/version-2.5.3-blue.svg)]()
 [![License](https://img.shields.io/badge/license-MIT-green.svg)]()
 [![Docker](https://img.shields.io/badge/docker-ready-2496ED.svg)]()
 
@@ -26,13 +26,13 @@
 - **行動裝置支援** — 響應式佈局，Hamburger 側邊欄，支援手機與平板操作
 - **PWA 支援** — 可加入主畫面（Add to Home Screen），支援 standalone 模式
 - **錯誤邊界** — React Error Boundary 攔截渲染錯誤，顯示友善錯誤畫面
-- **自動部署** — 推播至 GitHub 時透過 GitHub Actions 自動建置 Docker 映像並部署
+- **自動發布映像** — main 或版本標籤更新後，GitHub Actions 通過 CI 才建置並發布 Docker 映像
 - **JWT Secret 自動產生** — 開發時自動產生亂數 Secret；生產環境未設定則強制拒絕啟動
 - **深色/淺色主題切換** — 本機先行生效，後端同步異常時不影響當下使用
 - **管理員模式** — 第一位使用者自動成為管理員，可控管註冊政策與使用者帳號。停用帳號後，既有登入會在下一次受保護的請求失效
 - **登入稽核紀錄** — 記錄登入時間、IP、IP 國家（ipinfo.io）、登入方式，管理員可查看全站紀錄
 - **登入紀錄管理** — 支援單筆刪除、批次勾選刪除、手動同步、分頁瀏覽
-- **Google SSO** — 一鍵 Google 帳號登入（設定 GOOGLE_CLIENT_ID 即啟用，需透過 Google 驗證電子郵件）
+- **Google SSO** — 一鍵 Google 帳號登入（設定 GOOGLE_CLIENT_ID 即啟用，需透過 Google 驗證電子郵件，失敗原因會顯示於登入頁）
 - **資料庫加密** — ChaCha20-Poly1305 + PBKDF2-SHA256 應用層加密（設定 DB_ENCRYPTION_KEY 即啟用）
 - **版本更新檢查** — 設定頁自動檢查是否有新版本，並可手動立即檢查
 - **網頁內更新按鈕** — 發現新版本時可直接在設定頁按「立即更新」套用最新版本
@@ -53,7 +53,7 @@
 
 ### 前置需求
 
-- [Node.js](https://nodejs.org/) ≥ 20.19（Prisma 7 最低需求，建議 22+）
+- [Node.js](https://nodejs.org/) 22.13 以上的 22.x 或 24 以上（CI 與容器使用 24）
 - [Docker](https://www.docker.com/) + Docker Compose
 - [Git](https://git-scm.com/)
 

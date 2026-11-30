@@ -9,7 +9,7 @@ import prisma from '../utils/prisma.js'
 import { getClientIp, lookupCountry } from '../utils/ipCountry.js'
 import { authRateLimit } from '../middleware/rateLimit.js'
 import { authCookieSetHeader } from '../utils/jwt.js'
-import { writeLoginLog, type LoginLogReason } from '../utils/loginLog.js'
+import { writeUnverifiedLoginFailure, writeLoginLog, type LoginLogReason } from '../utils/loginLog.js'
 
 const router = Router()
 
@@ -21,7 +21,7 @@ interface GoogleTokenPayload {
 }
 
 /** Verify Google ID token via Google's tokeninfo endpoint */
-async function verifyGoogleToken(idToken: string): Promise<GoogleTokenPayload | null> {
+async function verifyGoogleToken(idToken: string, clientId: string): Promise<GoogleTokenPayload | 'email_unverified' | null> {
   return new Promise((resolve) => {
     const url = `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`
     https
@@ -31,15 +31,15 @@ async function verifyGoogleToken(idToken: string): Promise<GoogleTokenPayload | 
         res.on('end', () => {
           try {
             const json = JSON.parse(data)
-            if (json.error || !json.sub) { resolve(null); return }
-            const hasVerifiedEmail = json.email_verified === true || json.email_verified === 'true'
-            if (!hasVerifiedEmail || typeof json.email !== 'string' || !json.email.trim()) {
+            if (json.error || typeof json.sub !== 'string' || !json.sub || json.aud !== clientId) {
               resolve(null)
               return
             }
-            // Verify audience matches our client ID
-            const clientId = process.env.GOOGLE_CLIENT_ID
-            if (clientId && json.aud !== clientId) { resolve(null); return }
+            const hasVerifiedEmail = json.email_verified === true || json.email_verified === 'true'
+            if (!hasVerifiedEmail || typeof json.email !== 'string' || !json.email.trim()) {
+              resolve('email_unverified')
+              return
+            }
             resolve({
               sub: json.sub,
               email: json.email,
@@ -57,14 +57,14 @@ async function verifyGoogleToken(idToken: string): Promise<GoogleTokenPayload | 
 
 async function logGoogleLogin(
   req: Request,
-  user: { id: string; email: string },
+  identity: { id?: string; email: string } | null,
   reason: LoginLogReason | null = null,
 ): Promise<void> {
   const ip = getClientIp(req)
   const country = await lookupCountry(ip)
   await writeLoginLog({
-    userId: user.id,
-    email: user.email,
+    userId: identity?.id,
+    email: identity?.email ?? '',
     ip,
     country,
     method: 'google',
@@ -77,20 +77,30 @@ async function logGoogleLogin(
 
 router.post('/google', authRateLimit, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    if (!process.env.GOOGLE_CLIENT_ID) {
+    const clientId = process.env.GOOGLE_CLIENT_ID
+    if (!clientId) {
+      await writeUnverifiedLoginFailure(req, 'google', 'google_not_enabled')
       res.status(501).json({ message: 'Google 登入未啟用' })
       return
     }
 
     const idToken = req.body?.idToken
     if (typeof idToken !== 'string' || !idToken.trim()) {
+      await logGoogleLogin(req, null, 'validation_error')
       res.status(400).json({ message: '缺少 Google ID Token' })
       return
     }
 
-    const payload = await verifyGoogleToken(idToken)
+    const payload = await verifyGoogleToken(idToken, clientId)
     if (!payload) {
+      await logGoogleLogin(req, null, 'google_token_invalid')
       res.status(401).json({ message: 'Google 驗證失敗' })
+      return
+    }
+
+    if (payload === 'email_unverified') {
+      await logGoogleLogin(req, null, 'google_email_unverified')
+      res.status(403).json({ message: 'Google 帳號未驗證 email。請先在 Google 帳戶完成電子郵件驗證，再重新登入。' })
       return
     }
 
@@ -109,6 +119,7 @@ router.post('/google', authRateLimit, async (req: Request, res: Response, next: 
       const settings = await prisma.adminSettings.findUnique({ where: { id: 'singleton' } })
       const userCount = await prisma.user.count()
       if (userCount > 0 && settings && !settings.registrationOpen) {
+        await logGoogleLogin(req, { email: payload.email }, 'registration_closed')
         res.status(403).json({ message: settings.registrationNotice || '目前不開放註冊' })
         return
       }
