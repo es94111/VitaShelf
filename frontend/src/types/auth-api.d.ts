@@ -480,7 +480,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description 缺少 Google ID Token */
+            /** @description 缺少 Google ID Token，或其值不是含有非空白字元的字串。 */
             400: {
                 headers: {
                     [name: string]: unknown;
