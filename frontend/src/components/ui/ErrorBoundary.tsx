@@ -23,10 +23,6 @@ export default class ErrorBoundary extends Component<Props, State> {
     console.error('[ErrorBoundary]', error, info.componentStack)
   }
 
-  handleReset = () => {
-    this.setState({ hasError: false, error: null })
-  }
-
   render() {
     if (!this.state.hasError) return this.props.children
     if (this.props.fallback)  return this.props.fallback
@@ -64,9 +60,9 @@ export default class ErrorBoundary extends Component<Props, State> {
           <div className="flex justify-center gap-3">
             <button
               className="btn-secondary"
-              onClick={this.handleReset}
+              onClick={() => window.location.reload()}
             >
-              <RefreshCw size={14} aria-hidden="true" /> 重試
+              <RefreshCw size={14} aria-hidden="true" /> 重新整理
             </button>
             <a href="/" className="btn btn-primary">
               回到首頁
