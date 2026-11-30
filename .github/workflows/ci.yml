@@ -108,6 +108,9 @@ jobs:
           export JWT_SECRET
           if ! "${compose[@]}" up --wait --wait-timeout 75; then
             "${compose[@]}" logs
+            while IFS= read -r container; do
+              docker inspect --format '{{.Name}} {{json .State.Health}}' "$container"
+            done < <("${compose[@]}" ps --all --quiet)
             exit 1
           fi
           combined_address=$("${compose[@]}" port backend 4000)
