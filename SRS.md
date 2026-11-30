@@ -118,7 +118,7 @@ VitaShelf 共分為 **12 個功能模組**。每個模組均包含：
 
 - JWT payload：`{ userId, email, role }`；簽章金鑰 `JWT_SECRET`（建議 128 字元）
 - JWT 有效期：7 天
-- 管理員停用帳號後，既有登入的下一個受保護請求回傳 401。
+- 帳號停用後，既有登入的下一個受保護請求回傳 401。
 - 註冊時：若 `AdminSettings.registrationOpen=false` 回 `403`
 - 登入失敗一律寫入 `LoginLog`（含 `ip`、`country`、`reason`）
 - 登入 rate limit：每 IP 每分鐘最多 5 次失敗（inline `router.use(rateLimit)`，通過 CodeQL 檢測）

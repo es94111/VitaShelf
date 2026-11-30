@@ -90,32 +90,38 @@ jobs:
 
       - name: Check startup, database, and uploads
         run: |
+          VITASHELF_TEST_UPLOADS=$(mktemp -d "$RUNNER_TEMP/vitashelf-uploads.XXXXXX")
+          export VITASHELF_TEST_UPLOADS
+          printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+lmL8AAAAASUVORK5CYII=' \
+            | base64 -d > "$VITASHELF_TEST_UPLOADS/smoke.png"
+
+          compose=(docker compose --file docker-compose.ci.yml)
+          trap '"${compose[@]}" down' EXIT
           startup_log="$RUNNER_TEMP/vitashelf-startup.log"
-          if timeout 45s docker run --rm vitashelf:ci > "$startup_log" 2>&1; then
+          if env -u JWT_SECRET timeout 45s "${compose[@]}" run --rm --no-deps backend > "$startup_log" 2>&1; then
             echo "The production image started without a JWT secret." >&2
             exit 1
           fi
           grep -qF '[FATAL] JWT_SECRET is not set' "$startup_log"
 
-          uploads=$(mktemp -d "$RUNNER_TEMP/vitashelf-uploads.XXXXXX")
-          printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+lmL8AAAAASUVORK5CYII=' \
-            | base64 -d > "$uploads/smoke.png"
-
           JWT_SECRET=$(openssl rand -hex 32)
           export JWT_SECRET
-          container=$(docker run --rm --detach --publish 127.0.0.1::4000 \
-            --env JWT_SECRET --volume "$uploads:/app/uploads:ro" vitashelf:ci)
-          trap 'docker stop "$container" >/dev/null' EXIT
-          address=$(docker port "$container" 4000/tcp)
-          base_url="http://$address"
+          if ! "${compose[@]}" up --wait --wait-timeout 75; then
+            "${compose[@]}" logs
+            exit 1
+          fi
+          combined_address=$("${compose[@]}" port backend 4000)
+          frontend_address=$("${compose[@]}" port frontend 80)
 
-          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 1 \
-            --max-time 5 --retry-max-time 45 "$base_url/api/auth/registration-status" \
-            | jq -e '.open == true and .hasUsers == false'
-          curl --fail --silent --show-error "$base_url/health" | grep -qx ok
-          curl --fail --silent --show-error --output "$RUNNER_TEMP/vitashelf-upload.png" \
-            "$base_url/uploads/smoke.png"
-          cmp "$uploads/smoke.png" "$RUNNER_TEMP/vitashelf-upload.png"
-          curl --fail --silent --show-error --head "$base_url/products" > "$RUNNER_TEMP/vitashelf-headers"
-          grep -qi '^cache-control: no-store' "$RUNNER_TEMP/vitashelf-headers"
-          grep -qi '^x-content-type-options: nosniff' "$RUNNER_TEMP/vitashelf-headers"
+          for address in "$combined_address" "$frontend_address"; do
+            base_url="http://$address"
+            curl --fail --silent --show-error --max-time 5 "$base_url/api/auth/registration-status" \
+              | jq -e '.open == true and .hasUsers == false'
+            curl --fail --silent --show-error --max-time 5 "$base_url/health" | grep -qx ok
+            curl --fail --silent --show-error --max-time 5 --output "$RUNNER_TEMP/vitashelf-upload.png" \
+              "$base_url/uploads/smoke.png"
+            cmp "$VITASHELF_TEST_UPLOADS/smoke.png" "$RUNNER_TEMP/vitashelf-upload.png"
+            curl --fail --silent --show-error --max-time 5 --head "$base_url/products" > "$RUNNER_TEMP/vitashelf-headers"
+            grep -qi '^cache-control: no-store' "$RUNNER_TEMP/vitashelf-headers"
+            grep -qi '^x-content-type-options: nosniff' "$RUNNER_TEMP/vitashelf-headers"
+          done
