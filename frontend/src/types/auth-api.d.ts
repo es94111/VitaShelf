@@ -489,7 +489,7 @@ export interface operations {
                     "application/json": components["schemas"]["GenericError"];
                 };
             };
-            /** @description Google ID Token 無法驗證，或缺少已驗證的電子郵件。 */
+            /** @description Google ID Token 無效或無法驗證。 */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -498,17 +498,12 @@ export interface operations {
                     "application/json": components["schemas"]["GenericError"];
                 };
             };
-            /** @description 帳號已被停用、未開放註冊，或請求來源未通過 CSRF 檢查。 */
+            /** @description Google 電郵未驗證、帳號已停用、未開放註冊，或請求來源未通過 CSRF 檢查。 */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "message": "帳號已被停用"
-                     *     }
-                     */
                     "application/json": components["schemas"]["GenericError"];
                 };
             };
