@@ -1,6 +1,6 @@
 import rateLimit, { MemoryStore, ipKeyGenerator } from 'express-rate-limit'
 import type { RequestHandler, Request } from 'express'
-import { writeAnonymousLoginFailure } from '../utils/loginLog.js'
+import { writeUnverifiedLoginFailure } from '../utils/loginLog.js'
 
 /**
  * Rate limiting — backed by `express-rate-limit` so CodeQL's
@@ -52,7 +52,7 @@ export const authRateLimit = rateLimit({
   keyGenerator: keyByUserOrIp,
   handler: async (req, res, next) => {
     if (req.route?.path === '/google') {
-      await writeAnonymousLoginFailure(req, 'google', 'rate_limited')
+      await writeUnverifiedLoginFailure(req, 'google', 'rate_limited')
     }
     tooManyRequests(req, res, next)
   },
@@ -76,7 +76,10 @@ export const loginRateLimit = rateLimit({
     const retryAfterSeconds = resetTime
       ? Math.max(1, Math.ceil((resetTime.getTime() - Date.now()) / 1000))
       : 60
-    await writeAnonymousLoginFailure(req, 'local', 'rate_limited')
+    const submittedEmail = req.body?.email
+    const normalizedEmail = typeof submittedEmail === 'string' ? submittedEmail.trim().toLowerCase() : ''
+    const email = normalizedEmail.length <= 254 ? normalizedEmail : ''
+    await writeUnverifiedLoginFailure(req, 'local', 'rate_limited', email)
     res.setHeader('Retry-After', String(retryAfterSeconds))
     res.status(429).json({
       message: '登入嘗試次數過多，請稍後再試',

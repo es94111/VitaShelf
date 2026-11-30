@@ -5,7 +5,7 @@
 // 供運維事後察覺稽核遺失事件（事件名 "loginlog_write_failed"）。
 
 import type { Request } from 'express'
-import { getClientIp, isPrivateIp } from './ipCountry.js'
+import { getClientIp, getKnownCountry } from './ipCountry.js'
 import prisma from './prisma.js'
 import { logger } from './logger.js'
 
@@ -59,16 +59,17 @@ export async function writeLoginLog(params: WriteLoginLogParams): Promise<void> 
   }
 }
 
-export async function writeAnonymousLoginFailure(
+export async function writeUnverifiedLoginFailure(
   req: Request,
   method: 'local' | 'google',
   reason: LoginLogReason,
+  email = '',
 ): Promise<void> {
   const ip = getClientIp(req)
   await writeLoginLog({
-    email: '',
+    email,
     ip,
-    country: isPrivateIp(ip) ? 'LOCAL' : '',
+    country: getKnownCountry(ip),
     method,
     success: false,
     reason,

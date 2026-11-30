@@ -29,13 +29,36 @@ export function getClientIp(req: { headers: Record<string, string | string[] | u
 }
 
 /** Check if IP is a private/local address */
-export function isPrivateIp(ip: string): boolean {
+function isPrivateIp(ip: string): boolean {
   return PRIVATE_RANGES.some((r) => r.test(ip))
+}
+
+const COUNTRY_CACHE_TTL_MS = 5 * 60 * 1000
+const COUNTRY_CACHE_MAX_ENTRIES = 256
+const countryCache = new Map<string, { country: string; expiresAt: number }>()
+
+export function getKnownCountry(ip: string): string {
+  if (isPrivateIp(ip)) return 'LOCAL'
+  const cached = countryCache.get(ip)
+  if (!cached) return ''
+  if (cached.expiresAt > Date.now()) return cached.country
+  countryCache.delete(ip)
+  return ''
+}
+
+function rememberCountry(ip: string, country: string): void {
+  countryCache.delete(ip)
+  if (countryCache.size >= COUNTRY_CACHE_MAX_ENTRIES) {
+    const oldest = countryCache.keys().next()
+    if (!oldest.done) countryCache.delete(oldest.value)
+  }
+  countryCache.set(ip, { country, expiresAt: Date.now() + COUNTRY_CACHE_TTL_MS })
 }
 
 /** Lookup country code from ipinfo.io. Returns 'LOCAL' for private IPs, '' on error. */
 export async function lookupCountry(ip: string): Promise<string> {
-  if (isPrivateIp(ip)) return 'LOCAL'
+  const known = getKnownCountry(ip)
+  if (known) return known
 
   return new Promise((resolve) => {
     const timeout = setTimeout(() => resolve(''), 3000)
@@ -49,7 +72,11 @@ export async function lookupCountry(ip: string): Promise<string> {
           clearTimeout(timeout)
           try {
             const json = JSON.parse(data)
-            resolve(json.country ?? '')
+            const country = typeof json.country === 'string' && /^[A-Z]{2}$/.test(json.country)
+              ? json.country
+              : ''
+            if (country) rememberCountry(ip, country)
+            resolve(country)
           } catch {
             resolve('')
           }
