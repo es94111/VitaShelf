@@ -4,7 +4,7 @@
   "releases": [
     {
       "version": "2.5.3",
-      "date": "2026-11-30",
+      "date": "2026-12-01",
       "type": "fixed",
       "summary": "補齊 Google 登入回應、登入稽核與發布前驗證",
       "changes": [
