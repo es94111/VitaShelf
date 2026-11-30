@@ -24,7 +24,7 @@ after(async () => {
   await closePrisma()
 })
 
-function stubGoogleTokenInfo(t: TestContext) {
+function stubGoogleTokenInfo(t: TestContext, overrides: Record<string, unknown> = {}) {
   t.mock.method(https, 'get', (url: string, _options: unknown, respond: (response: Readable) => void) => {
     const endpoint = new URL(url)
     assert.equal(endpoint.origin + endpoint.pathname, 'https://oauth2.googleapis.com/tokeninfo')
@@ -36,6 +36,7 @@ function stubGoogleTokenInfo(t: TestContext) {
       email: googleEmail,
       email_verified: 'true',
       name: 'Google 測試帳號',
+      ...overrides,
     })]))
     return new EventEmitter()
   })
@@ -99,3 +100,27 @@ test('既有正常 Google 帳號沿用原帳號登入', async (t) => {
   assert.equal(response.body.user.id, existingUser.id)
   assert.equal(await prisma.user.count(), 1)
 })
+
+for (const [name, claims] of Object.entries({
+  未驗證電郵: { email_verified: 'false' },
+  缺少電郵: { email: undefined },
+  缺少驗證標記: { email_verified: undefined },
+})) {
+  test(`Google 登入拒絕${name}，並保留既有帳號的登入方式`, async (t) => {
+    stubGoogleTokenInfo(t, claims)
+    const existingUser = await prisma.user.create({
+      data: { email: googleEmail, displayName: '既有帳號', password: '' },
+    })
+
+    const response = await loginWithGoogle()
+
+    assert.equal(response.status, 401)
+    assert.deepEqual(response.body, { message: 'Google 驗證失敗' })
+    assert.equal(response.headers['set-cookie'], undefined)
+    assert.ok(getResponseValidator('/auth/google', 'post', 401)(response.body))
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: existingUser.id } })
+    assert.equal(user.googleId, null)
+    assert.equal(user.authProvider, 'LOCAL')
+    assert.equal(await prisma.user.count(), 1)
+  })
+}

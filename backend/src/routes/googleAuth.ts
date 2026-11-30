@@ -16,7 +16,6 @@ const router = Router()
 interface GoogleTokenPayload {
   sub: string
   email: string
-  email_verified: boolean
   name: string
   picture?: string
 }
@@ -33,13 +32,17 @@ async function verifyGoogleToken(idToken: string): Promise<GoogleTokenPayload | 
           try {
             const json = JSON.parse(data)
             if (json.error || !json.sub) { resolve(null); return }
+            const hasVerifiedEmail = json.email_verified === true || json.email_verified === 'true'
+            if (!hasVerifiedEmail || typeof json.email !== 'string' || !json.email.trim()) {
+              resolve(null)
+              return
+            }
             // Verify audience matches our client ID
             const clientId = process.env.GOOGLE_CLIENT_ID
             if (clientId && json.aud !== clientId) { resolve(null); return }
             resolve({
               sub: json.sub,
               email: json.email,
-              email_verified: json.email_verified === 'true',
               name: json.name || json.email?.split('@')[0] || 'User',
               picture: json.picture,
             })

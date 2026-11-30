@@ -205,7 +205,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/GenericError'
         '401':
-          description: Google 驗證失敗
+          description: Google ID Token 無法驗證，或缺少已驗證的電子郵件。
           content:
             application/json:
               schema:
