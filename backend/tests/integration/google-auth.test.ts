@@ -3,7 +3,9 @@ import { EventEmitter } from 'node:events'
 import https from 'node:https'
 import { Readable } from 'node:stream'
 import { after, beforeEach, test, type TestContext } from 'node:test'
+import { ipKeyGenerator } from 'express-rate-limit'
 import request from 'supertest'
+import { authRateLimit } from '../../src/middleware/rateLimit.js'
 import { getResponseValidator } from '../contract/helper.js'
 import { app, closePrisma, prisma, resetAuthTables, TEST_ORIGIN } from './helper.js'
 
@@ -14,7 +16,12 @@ const googleClientId = 'integration-test-client-id'
 const previousClientId = process.env.GOOGLE_CLIENT_ID
 process.env.GOOGLE_CLIENT_ID = googleClientId
 
-beforeEach(resetAuthTables)
+beforeEach(async () => {
+  await resetAuthTables()
+  for (const loopback of ['127.0.0.1', '::ffff:127.0.0.1']) {
+    await authRateLimit.resetKey(`ip:${ipKeyGenerator(loopback)}`)
+  }
+})
 after(async () => {
   if (previousClientId === undefined) {
     delete process.env.GOOGLE_CLIENT_ID
@@ -47,6 +54,20 @@ function loginWithGoogle() {
     .post('/api/auth/google')
     .set('Origin', TEST_ORIGIN)
     .send({ idToken: 'test-google-token' })
+}
+
+async function assertFailedAudit(reason: string, email = '', count = 1) {
+  const logs = await prisma.loginLog.findMany()
+  assert.equal(logs.length, count)
+  for (const log of logs) {
+    assert.equal(log.email, email)
+    assert.equal(log.userId, null)
+    assert.equal(log.method, 'google')
+    assert.equal(log.success, false)
+    assert.equal(log.reason, reason)
+    assert.ok(log.ip)
+    assert.equal(log.country, 'LOCAL')
+  }
 }
 
 test('Google 登入拒絕停用帳號，未連結帳號，並寫入失敗稽核', async (t) => {
@@ -114,10 +135,11 @@ for (const [name, claims] of Object.entries({
 
     const response = await loginWithGoogle()
 
-    assert.equal(response.status, 401)
-    assert.deepEqual(response.body, { message: 'Google 驗證失敗' })
+    assert.equal(response.status, 403)
+    assert.deepEqual(response.body, { message: 'Google 帳號未驗證 email。請先在 Google 帳戶完成電子郵件驗證，再重新登入。' })
     assert.equal(response.headers['set-cookie'], undefined)
-    assert.ok(getResponseValidator('/auth/google', 'post', 401)(response.body))
+    assert.ok(getResponseValidator('/auth/google', 'post', 403)(response.body))
+    await assertFailedAudit('google_email_unverified')
     const user = await prisma.user.findUniqueOrThrow({ where: { id: existingUser.id } })
     assert.equal(user.googleId, null)
     assert.equal(user.authProvider, 'LOCAL')
@@ -133,7 +155,7 @@ test('Google 登入在呼叫 provider 前拒絕空白或格式不符的 ID Token
 
   for (const body of [undefined, { idToken: 42 }, { idToken: '   ' }]) {
     const req = request(app).post('/api/auth/google').set('Origin', TEST_ORIGIN)
-    if (body !== undefined) req.send(body)
+    if (body !== undefined) req.send({ ...body, email: 'untrusted@example.com' })
 
     const response = await req
 
@@ -142,4 +164,43 @@ test('Google 登入在呼叫 provider 前拒絕空白或格式不符的 ID Token
     assert.ok(validate(response.body))
   }
   assert.equal(provider.mock.callCount(), 0)
+  await assertFailedAudit('validation_error', '', 3)
+})
+
+for (const [name, claims] of Object.entries({
+  provider拒絕: { error: 'invalid_token' },
+  audience不符: { aud: 'different-client', email_verified: 'false' },
+})) {
+  test(`Google 登入在${name}時回傳 401 並寫入不含身分的稽核`, async (t) => {
+    stubGoogleTokenInfo(t, claims)
+
+    const response = await loginWithGoogle()
+
+    assert.equal(response.status, 401)
+    assert.deepEqual(response.body, { message: 'Google 驗證失敗' })
+    assert.equal(response.headers['set-cookie'], undefined)
+    assert.ok(getResponseValidator('/auth/google', 'post', 401)(response.body))
+    await assertFailedAudit('google_token_invalid')
+    assert.equal(await prisma.user.count(), 0)
+  })
+}
+
+test('Google 登入遵守註冊政策並以已驗證電郵寫入拒絕稽核', async (t) => {
+  stubGoogleTokenInfo(t)
+  await prisma.user.create({
+    data: { email: 'other-test@example.com', displayName: '既有成員', password: '' },
+  })
+  await prisma.adminSettings.update({
+    where: { id: 'singleton' },
+    data: { registrationOpen: false, registrationNotice: '暫停公開註冊' },
+  })
+
+  const response = await loginWithGoogle()
+
+  assert.equal(response.status, 403)
+  assert.deepEqual(response.body, { message: '暫停公開註冊' })
+  assert.equal(response.headers['set-cookie'], undefined)
+  assert.ok(getResponseValidator('/auth/google', 'post', 403)(response.body))
+  await assertFailedAudit('registration_closed', googleEmail)
+  assert.equal(await prisma.user.count(), 1)
 })

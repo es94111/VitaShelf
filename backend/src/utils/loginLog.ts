@@ -14,6 +14,8 @@ export type LoginLogReason =
   | 'registration_closed'
   | 'validation_error'
   | 'account_disabled'
+  | 'google_token_invalid'
+  | 'google_email_unverified'
   | 'other'
 
 export interface WriteLoginLogParams {
