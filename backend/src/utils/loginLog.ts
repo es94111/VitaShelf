@@ -4,6 +4,8 @@
 // 此函式 **不重拋** 任何資料庫錯誤，而是以 logger.error 紀錄
 // 供運維事後察覺稽核遺失事件（事件名 "loginlog_write_failed"）。
 
+import type { Request } from 'express'
+import { getClientIp, isPrivateIp } from './ipCountry.js'
 import prisma from './prisma.js'
 import { logger } from './logger.js'
 
@@ -16,6 +18,7 @@ export type LoginLogReason =
   | 'account_disabled'
   | 'google_token_invalid'
   | 'google_email_unverified'
+  | 'google_not_enabled'
   | 'other'
 
 export interface WriteLoginLogParams {
@@ -54,4 +57,20 @@ export async function writeLoginLog(params: WriteLoginLogParams): Promise<void> 
       error: error instanceof Error ? { message: error.message, stack: error.stack } : String(error),
     })
   }
+}
+
+export async function writeAnonymousLoginFailure(
+  req: Request,
+  method: 'local' | 'google',
+  reason: LoginLogReason,
+): Promise<void> {
+  const ip = getClientIp(req)
+  await writeLoginLog({
+    email: '',
+    ip,
+    country: isPrivateIp(ip) ? 'LOCAL' : '',
+    method,
+    success: false,
+    reason,
+  })
 }

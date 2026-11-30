@@ -29,7 +29,7 @@ export function getClientIp(req: { headers: Record<string, string | string[] | u
 }
 
 /** Check if IP is a private/local address */
-function isPrivateIp(ip: string): boolean {
+export function isPrivateIp(ip: string): boolean {
   return PRIVATE_RANGES.some((r) => r.test(ip))
 }
 

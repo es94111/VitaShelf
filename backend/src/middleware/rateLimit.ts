@@ -1,5 +1,6 @@
 import rateLimit, { MemoryStore, ipKeyGenerator } from 'express-rate-limit'
 import type { RequestHandler, Request } from 'express'
+import { writeAnonymousLoginFailure } from '../utils/loginLog.js'
 
 /**
  * Rate limiting — backed by `express-rate-limit` so CodeQL's
@@ -42,14 +43,19 @@ export const writeRateLimit = rateLimit({
   handler: tooManyRequests,
 })
 
-/** Auth endpoints: login, Google SSO — stricter to slow brute force. */
+/** Shared stricter limit for Google SSO, registration and password changes. */
 export const authRateLimit = rateLimit({
   windowMs: 60 * 1000,
   max: 10,
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: keyByUserOrIp,
-  handler: tooManyRequests,
+  handler: async (req, res, next) => {
+    if (req.route?.path === '/google') {
+      await writeAnonymousLoginFailure(req, 'google', 'rate_limited')
+    }
+    tooManyRequests(req, res, next)
+  },
 })
 
 /** Login endpoint（對應 FR-021/022/023 + FR-023a/b/c）：
@@ -64,12 +70,13 @@ export const loginRateLimit = rateLimit({
   skipSuccessfulRequests: true,
   keyGenerator: (req) => `login-ip:${ipKeyGenerator(req.ip ?? 'unknown')}`,  // 以 IP 為維度（FR-023）
   store: loginRateLimitStore,
-  handler: (req, res) => {
+  handler: async (req, res) => {
     const rl = (req as Request & { rateLimit?: { resetTime?: Date } }).rateLimit
     const resetTime = rl?.resetTime
     const retryAfterSeconds = resetTime
       ? Math.max(1, Math.ceil((resetTime.getTime() - Date.now()) / 1000))
       : 60
+    await writeAnonymousLoginFailure(req, 'local', 'rate_limited')
     res.setHeader('Retry-After', String(retryAfterSeconds))
     res.status(429).json({
       message: '登入嘗試次數過多，請稍後再試',

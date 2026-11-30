@@ -9,7 +9,7 @@ import prisma from '../utils/prisma.js'
 import { getClientIp, lookupCountry } from '../utils/ipCountry.js'
 import { authRateLimit } from '../middleware/rateLimit.js'
 import { authCookieSetHeader } from '../utils/jwt.js'
-import { writeLoginLog, type LoginLogReason } from '../utils/loginLog.js'
+import { writeAnonymousLoginFailure, writeLoginLog, type LoginLogReason } from '../utils/loginLog.js'
 
 const router = Router()
 
@@ -79,6 +79,7 @@ router.post('/google', authRateLimit, async (req: Request, res: Response, next: 
   try {
     const clientId = process.env.GOOGLE_CLIENT_ID
     if (!clientId) {
+      await writeAnonymousLoginFailure(req, 'google', 'google_not_enabled')
       res.status(501).json({ message: 'Google 登入未啟用' })
       return
     }

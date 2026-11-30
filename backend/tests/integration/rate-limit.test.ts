@@ -3,6 +3,7 @@
 import { describe, it, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import request from 'supertest'
+import { getResponseValidator } from '../contract/helper.js'
 import { app, prisma, resetAuthTables, closePrisma, TEST_ORIGIN } from './helper.js'
 
 describe('POST /api/auth/login 限流 — US6', () => {
@@ -43,6 +44,15 @@ describe('POST /api/auth/login 限流 — US6', () => {
     // body 對齊
     assert.match(sixth.body.message, /登入嘗試次數過多/)
     assert.equal(sixth.body.retryAfterSeconds, retryAfterSeconds, 'body 與 header 的秒數需一致')
+    assert.ok(getResponseValidator('/auth/login', 'post', 429)(sixth.body))
+    const audit = await prisma.loginLog.findMany({ where: { reason: 'rate_limited' } })
+    assert.equal(audit.length, 1)
+    assert.equal(audit[0].method, 'local')
+    assert.equal(audit[0].success, false)
+    assert.equal(audit[0].userId, null)
+    assert.equal(audit[0].email, '')
+    assert.ok(audit[0].ip)
+    assert.equal(audit[0].country, 'LOCAL')
   })
 
   it('429 回應時間 < 30 ms（不觸發 bcrypt 比對）', async () => {

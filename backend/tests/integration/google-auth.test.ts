@@ -204,3 +204,45 @@ test('Google 登入遵守註冊政策並以已驗證電郵寫入拒絕稽核', a
   await assertFailedAudit('registration_closed', googleEmail)
   assert.equal(await prisma.user.count(), 1)
 })
+
+test('Google 限流保留 429 契約並寫入一筆匿名稽核', async (t) => {
+  const provider = t.mock.method(https, 'get', () => {
+    assert.fail('不應聯絡 Google 或查詢地理資訊')
+  })
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const response = await request(app).post('/api/auth/google').set('Origin', TEST_ORIGIN).send({})
+    assert.equal(response.status, 400)
+  }
+  const response = await loginWithGoogle().set('X-Real-IP', '203.0.113.5')
+  assert.equal(response.status, 429)
+  assert.deepEqual(response.body, { message: '請稍後再試' })
+  const retryAfter = Number(response.headers['retry-after'])
+  assert.ok(retryAfter >= 1 && retryAfter <= 60)
+  assert.ok(getResponseValidator('/auth/google', 'post', 429)(response.body))
+  assert.equal(provider.mock.callCount(), 0)
+  const registration = await request(app).post('/api/auth/register').set('Origin', TEST_ORIGIN).send({})
+  assert.equal(registration.status, 429)
+  assert.deepEqual(registration.body, { message: '請稍後再試' })
+  const logs = await prisma.loginLog.findMany({ where: { reason: 'rate_limited' } })
+  assert.equal(logs.length, 1)
+  assert.equal(logs[0].method, 'google')
+  assert.equal(logs[0].success, false)
+  assert.equal(logs[0].userId, null)
+  assert.equal(logs[0].email, '')
+  assert.equal(logs[0].ip, '203.0.113.5')
+  assert.equal(logs[0].country, '')
+})
+
+test('Google 未啟用時回傳 501 並寫入獨立的匿名稽核', async (t) => {
+  delete process.env.GOOGLE_CLIENT_ID
+  t.after(() => { process.env.GOOGLE_CLIENT_ID = googleClientId })
+  const provider = t.mock.method(https, 'get', () => {
+    assert.fail('不應聯絡 Google 或查詢地理資訊')
+  })
+  const response = await loginWithGoogle()
+  assert.equal(response.status, 501)
+  assert.deepEqual(response.body, { message: 'Google 登入未啟用' })
+  assert.ok(getResponseValidator('/auth/google', 'post', 501)(response.body))
+  assert.equal(provider.mock.callCount(), 0)
+  await assertFailedAudit('google_not_enabled')
+})
